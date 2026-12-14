@@ -1,6 +1,6 @@
 apiVersion: v2
 name: bank-of-mars
 description: Synthetic banking and AI security lab
-version: 1.0.0
-appVersion: 1.0.0
+version: 1.0.1
+appVersion: 1.0.1
 type: application

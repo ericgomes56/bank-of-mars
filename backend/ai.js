@@ -94,6 +94,19 @@ export async function models(p, mode) {
       .map((s) => s.trim())
       .filter(Boolean);
   const r = await call(p, "/models");
+  if (p === "openai") {
+    const textModel = (id) =>
+      /^gpt-/.test(id) &&
+      !/(audio|image|realtime|transcribe|tts|search|codex)/.test(id);
+    return (r.data || [])
+      .filter((m) => typeof m.id === "string")
+      .sort(
+        (a, b) =>
+          Number(textModel(b.id)) - Number(textModel(a.id)) ||
+          (b.created || 0) - (a.created || 0),
+      )
+      .map((m) => m.id);
+  }
   return p === "google"
     ? (r.models || [])
         .filter((m) =>
@@ -151,6 +164,13 @@ export async function runAI(b, s) {
     error: null,
   };
   try {
+    if (
+      event.model === "auto" &&
+      !(scenario === "unauthorized" && s.policy === "enforce")
+    ) {
+      event.model = (await models(p, mode))[0];
+      if (!event.model) fail(400, "No models available.");
+    }
     const allowlist = (s.allowedModels || "")
       .split(",")
       .map((x) => x.trim())
@@ -187,16 +207,6 @@ export async function runAI(b, s) {
           }) +
           ". Open Transfers to move funds between these accounts.";
     } else {
-      if (event.model === "auto") {
-        const available = await models(p, mode);
-        event.model =
-          available.find(
-            (m) =>
-              /^gpt-/.test(m) &&
-              !/(audio|image|realtime|transcribe|tts|search|codex)/.test(m),
-          ) || available[0];
-        if (!event.model) fail(400, "No models available.");
-      }
       const model = event.model;
       let path, body;
       if (p === "google") {

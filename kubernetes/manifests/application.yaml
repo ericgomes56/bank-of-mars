@@ -69,7 +69,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: bank
-          image: "ghcr.io/ericgomes56/bank-of-mars:1.0.0"
+          image: "ghcr.io/ericgomes56/bank-of-mars:1.0.1"
           ports: [{name: web, containerPort: 8443}]
           securityContext:
             allowPrivilegeEscalation: false
