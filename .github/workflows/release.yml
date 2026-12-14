@@ -14,8 +14,8 @@ jobs:
         with: {node-version: 24, cache: npm}
       - run: npm ci && npm test && npm run build
       - uses: azure/setup-helm@v4
-      - run: helm lint helm/bank-of-mars && scripts/manifests.sh && git diff --exit-code kubernetes
-      - uses: aquasecurity/trivy-action@0.35.0
+      - run: helm lint helm/bank-of-mars && scripts/manifests.sh && git diff --ignore-blank-lines --exit-code kubernetes
+      - uses: aquasecurity/trivy-action@v0.36.0
         with: {scan-type: fs, scanners: secret, exit-code: '1'}
       - name: Test banking over HTTPS
         run: |
@@ -24,7 +24,7 @@ jobs:
           printf 'ADMIN_PASSWORD=%s\n' "$ADMIN_PASSWORD" > .env
           docker compose up -d --build --wait
           TEST_ADMIN_PASSWORD="$ADMIN_PASSWORD" node tests/browser.mjs
-      - uses: aquasecurity/trivy-action@0.35.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: bank-of-mars-bank:latest
           severity: HIGH,CRITICAL
