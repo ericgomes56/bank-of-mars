@@ -1,0 +1,97 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bank-of-mars
+---
+# Source: bank-of-mars/templates/resources.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: bank-of-mars
+  namespace: bank-of-mars
+automountServiceAccountToken: false
+---
+# Source: bank-of-mars/templates/resources.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bank-of-mars
+  namespace: bank-of-mars
+data:
+  ENABLE_HTTPS: "true"
+  AI_MODEL: auto
+  AI_PROVIDER: openai
+  ENABLE_AI_SECURITY_LAB: "true"
+  ENABLE_DEMO_MODE: "true"
+  ENABLE_REQUEST_LOGGING: "true"
+  LOG_LEVEL: info
+---
+# Source: bank-of-mars/templates/resources.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bank-of-mars
+  namespace: bank-of-mars
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# Source: bank-of-mars/templates/resources.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: bank-of-mars
+  namespace: bank-of-mars
+spec:
+  type: LoadBalancer
+  selector: {app: bank-of-mars}
+  ports: [{name: web, port: 443, targetPort: web}]
+---
+# Source: bank-of-mars/templates/resources.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bank-of-mars
+  namespace: bank-of-mars
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: bank-of-mars}
+  template:
+    metadata:
+      labels: {app: bank-of-mars}
+      annotations:
+        config-checksum: 86e4ba19e1380c2b309756b8066b915d4dfd04bdbfbe05a094f24d7c995c703e
+    spec:
+      serviceAccountName: bank-of-mars
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+        fsGroup: 1000
+      containers:
+        - name: bank
+          image: "ghcr.io/ericgomes56/bank-of-mars:1.0.0"
+          ports: [{name: web, containerPort: 8443}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          envFrom:
+            - configMapRef: {name: bank-of-mars}
+            - secretRef: {name: bank-of-mars-ai, optional: true}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          readinessProbe:
+            httpGet: {path: /readyz, port: web, scheme: HTTPS}
+          livenessProbe:
+            httpGet: {path: /healthz, port: web, scheme: HTTPS}
+            initialDelaySeconds: 15
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: bank-of-mars}

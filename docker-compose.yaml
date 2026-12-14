@@ -1,0 +1,44 @@
+name: bank-of-mars
+services:
+  bank:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    ports: ["127.0.0.1:8443:8443"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql:///mars?host=/run/postgresql&user=mars
+    volumes:
+      - bank-data:/data
+      - socket:/run/postgresql
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD","node","scripts/health.js"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+    security_opt: ["no-new-privileges:true"]
+  postgres:
+    image: postgres:17-alpine
+    network_mode: none
+    environment:
+      POSTGRES_USER: mars
+      POSTGRES_DB: mars
+      POSTGRES_HOST_AUTH_METHOD: trust
+    command: ["postgres","-c","listen_addresses="]
+    volumes:
+      - db:/var/lib/postgresql/data
+      - socket:/var/run/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mars -d mars"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  bank-data: {}
+  db: {}
+  socket: {}

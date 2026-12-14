@@ -1,0 +1,25 @@
+image: ghcr.io/ericgomes56/bank-of-mars:1.0.0
+serviceType: LoadBalancer
+storage: 1Gi
+storageClass: ""
+secret: bank-of-mars-ai
+tlsSecret: ""
+https: true
+config:
+  AI_PROVIDER: openai
+  AI_MODEL: auto
+  ENABLE_AI_SECURITY_LAB: "true"
+  ENABLE_DEMO_MODE: "true"
+  ENABLE_REQUEST_LOGGING: "true"
+  LOG_LEVEL: info
+fsGroup: 1000
+ingress:
+  enabled: false
+  className: nginx
+  host: bank.example.test
+  secret: bank-edge-tls
+certificate:
+  enabled: false
+  issuer: customer-issuer
+  kind: ClusterIssuer
+  dnsName: bank.example.test

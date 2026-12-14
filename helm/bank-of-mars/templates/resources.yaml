@@ -1,0 +1,132 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: bank-of-mars
+  namespace: {{ .Release.Namespace }}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bank-of-mars
+  namespace: {{ .Release.Namespace }}
+data:
+  ENABLE_HTTPS: {{ .Values.https | quote }}
+{{ toYaml .Values.config | indent 2 }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bank-of-mars
+  namespace: {{ .Release.Namespace }}
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.storage }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bank-of-mars
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: bank-of-mars}
+  template:
+    metadata:
+      labels: {app: bank-of-mars}
+      annotations:
+        config-checksum: {{ .Values.config | toJson | sha256sum }}
+    spec:
+      serviceAccountName: bank-of-mars
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+        {{- with .Values.fsGroup }}
+        fsGroup: {{ . }}
+        {{- end }}
+      containers:
+        - name: bank
+          image: {{ .Values.image | quote }}
+          ports: [{name: web, containerPort: 8443}]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          envFrom:
+            - configMapRef: {name: bank-of-mars}
+            - secretRef: {name: {{ .Values.secret }}, optional: true}
+          {{- if .Values.tlsSecret }}
+          env:
+            - {name: TLS_CERT_PATH, value: /etc/tls/tls.crt}
+            - {name: TLS_KEY_PATH, value: /etc/tls/tls.key}
+          {{- end }}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          readinessProbe:
+            httpGet: {path: /readyz, port: web, scheme: {{ ternary "HTTPS" "HTTP" .Values.https }}}
+          livenessProbe:
+            httpGet: {path: /healthz, port: web, scheme: {{ ternary "HTTPS" "HTTP" .Values.https }}}
+            initialDelaySeconds: 15
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            {{- if .Values.tlsSecret }}
+            - {name: tls, mountPath: /etc/tls, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: bank-of-mars}
+        {{- if .Values.tlsSecret }}
+        - name: tls
+          secret: {secretName: {{ .Values.tlsSecret }}}
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bank-of-mars
+  namespace: {{ .Release.Namespace }}
+spec:
+  type: {{ .Values.serviceType }}
+  selector: {app: bank-of-mars}
+  ports: [{name: web, port: {{ ternary 443 80 .Values.https }}, targetPort: web}]
+{{- if .Values.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bank-of-mars
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    nginx.ingress.kubernetes.io/backend-protocol: {{ ternary "HTTPS" "HTTP" .Values.https | quote }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls: [{hosts: [{{ .Values.ingress.host }}], secretName: {{ .Values.ingress.secret }}}]
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: bank-of-mars, port: {name: web}}
+{{- end }}
+{{- if .Values.certificate.enabled }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: bank-of-mars
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: {{ required "Set tlsSecret for cert-manager" .Values.tlsSecret }}
+  dnsNames: [{{ .Values.certificate.dnsName }}]
+  issuerRef: {name: {{ .Values.certificate.issuer }}, kind: {{ .Values.certificate.kind }}}
+{{- end }}
