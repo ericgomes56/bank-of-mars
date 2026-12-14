@@ -12,3 +12,7 @@
 | ImagePullBackOff | Check the release tag, GHCR package visibility and image pull credentials. |
 | Application readiness fails | Check database connectivity, volume permissions and certificate/key paths. |
 | No Aqua telemetry | Confirm enforcer health, scope, policy mode and time window independently. Only Live sends outbound model traffic. |
+
+## Validation scope
+
+The implementation was exercised with PostgreSQL under Docker Compose, a persistent SQLite deployment in Kind, and a separate Helm installation using a supplied TLS Secret. Chrome browser checks covered login, transfers, history, card freeze/unfreeze, analytics, profile changes, assistant responses, lab fixtures, application policy, reset, mobile navigation and theme switching. TLS 1.2 and 1.3 were checked locally. OpenAI discovery, Responses, Chat Completions, unavailable models and quota handling were tested against mocked provider replies. Live provider credentials, customer Aqua telemetry, managed cloud clusters, OpenShift routing and cert-manager issuance were unavailable for this validation.
