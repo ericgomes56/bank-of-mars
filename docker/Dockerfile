@@ -1,10 +1,10 @@
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY frontend frontend
 RUN npm run build && npm prune --omit=dev
-FROM node:24-alpine
+FROM node:26-alpine
 LABEL org.opencontainers.image.source="https://github.com/ericgomes56/bank-of-mars"
 RUN apk upgrade --no-cache && apk add --no-cache openssl \
     && rm -rf /usr/local/lib/node_modules /opt/yarn-* \
